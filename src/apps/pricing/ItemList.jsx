@@ -355,7 +355,7 @@ export default function ItemList({ rates, brands, onEditItem, maximized, setExpo
     setExportActions([
       {
         label: `Export visible (${rows.length})`,
-        onClick: () => downloadXLSX(rows.map(flattenItem), `items_visible_${today}.xlsx`),
+        onClick: () => downloadXLSX(rows.map(r => flattenItem(r, rates)), `items_visible_${today}.xlsx`),
       },
       {
         label: exportingAll ? 'Exporting…' : total ? `Export all (${total.toLocaleString()})` : 'Export all',
@@ -366,11 +366,12 @@ export default function ItemList({ rates, brands, onEditItem, maximized, setExpo
             table: 'pricing_master',
             filters: { brandCode: brandFilter || undefined, search: search || undefined },
             filename: `items_all_${today}.xlsx`,
+            mapRow: (r) => flattenItem(r, rates),
           }).catch(e => console.error('Export failed:', e)).finally(() => setExportingAll(false));
         },
       },
     ]);
-  }, [isActive, rows, loaded, total, brandFilter, search, exportingAll, setExportActions]);
+  }, [isActive, rows, loaded, total, brandFilter, search, exportingAll, setExportActions, rates]);
 
   const refreshKeyRef = useRef(false);
   useEffect(() => {
@@ -547,7 +548,7 @@ export default function ItemList({ rates, brands, onEditItem, maximized, setExpo
           isExpanded={expanded.has(contextMenu.item.item_code)}
           onEdit={()=>onEditItem(contextMenu.item)}
           onToggleSummary={()=>toggleExpanded(contextMenu.item.item_code)}
-          onExportItem={()=>{ downloadXLSX([flattenItem(contextMenu.item)], `${contextMenu.item.item_code}.xlsx`); setContextMenu(null); }}
+          onExportItem={()=>{ downloadXLSX([flattenItem(contextMenu.item, rates)], `${contextMenu.item.item_code}.xlsx`); setContextMenu(null); }}
           onDelete={()=>setPendingDelete(contextMenu.item)}
           onDismiss={()=>setContextMenu(null)}
           isViewer={isViewer}

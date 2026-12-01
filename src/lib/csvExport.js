@@ -3,6 +3,7 @@ import { DEMO } from '../demo/demoConfig';
 import { orExpression, matchesSearch } from './search';
 import { downloadXLSX } from './xlsxExport';
 import { MARKETS } from './markets';
+import { calcAllMargins, calcEmployeePrices } from './pricing';
 
 // Barcode values are long numeric strings — wrap in Excel text formula so they
 // aren't auto-converted to numbers or scientific notation when opened in Excel.
@@ -30,15 +31,21 @@ export function downloadCSV(rows, filename) {
   triggerDownload(blob, filename);
 }
 
-// Strips the synthetic _margins object and promotes margin percentages to flat columns.
-export function flattenItem(item) {
-  if (!item._margins) return item;
+// An item as an export row: its stored columns, then what is calculated from
+// them at the given rates: margins, landed cost and employee prices. Drops the
+// synthetic _margins the Item List keeps for display.
+export function flattenItem(item, rates) {
   const { _margins, ...rest } = item;
+  let margins = null;
+  try { margins = calcAllMargins(rest, rates); } catch { /* no cost or price: no margins */ }
+  const emp = calcEmployeePrices(rest, rates);
+  const pct = (v) => (v != null ? +v.toFixed(2) : null);
   return {
     ...rest,
-    ...Object.fromEntries(MARKETS.map(m => [`${m.margin}_pct`, _margins[m.margin] != null ? +_margins[m.margin].toFixed(2) : null])),
-    exw_margin_pct:  _margins.exw_margin  != null ? +_margins.exw_margin.toFixed(2)  : null,
-    landed_cost_aed: _margins.landed_cost_aed ?? null,
+    ...Object.fromEntries(MARKETS.map(m => [`${m.margin}_pct`, pct(margins?.[m.margin])])),
+    exw_margin_pct:  pct(margins?.exw_margin),
+    landed_cost_aed: pct(margins?.landed_cost_aed),
+    ...Object.fromEntries(MARKETS.map(m => [`employee_price_${m.key}`, emp?.[m.key] ?? null])),
   };
 }
 
@@ -49,7 +56,7 @@ export function flattenItem(item) {
 // project's max_rows (1000 by default) — without this it silently truncates.
 const PAGE = 1000;
 
-export async function downloadFullTableXLSX({ table, filters = {}, filename }) {
+export async function downloadFullTableXLSX({ table, filters = {}, filename, mapRow = (r) => r }) {
   // Demo mode: build the export from the in-memory store.
   if (DEMO) {
     const { store } = await import('../demo/demoData');
@@ -57,7 +64,7 @@ export async function downloadFullTableXLSX({ table, filters = {}, filename }) {
     if (filters.brandCode) rows = rows.filter(r => r.brand_code === filters.brandCode);
     if (filters.search?.trim()) rows = rows.filter(r => matchesSearch(r, filters.search));
     rows.sort((a, b) => a.item_code.localeCompare(b.item_code));
-    downloadXLSX(rows, filename);
+    downloadXLSX(rows.map(mapRow), filename);
     return;
   }
 
@@ -97,7 +104,7 @@ export async function downloadFullTableXLSX({ table, filters = {}, filename }) {
     offset += batch.length;
   }
 
-  downloadXLSX(all, filename);
+  downloadXLSX(all.map(mapRow), filename);
 }
 // Text exactly as given — no BOM, no reformatting. For files another system
 // imports, where every byte of the layout matters.
