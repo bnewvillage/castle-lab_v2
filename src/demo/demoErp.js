@@ -25,7 +25,7 @@ export function demoErpReport(reportName) {
   const price_list = `${m.short} Retail`;
 
   // The ERP's lists carry the project items too.
-  const rows = [...store.pricingMaster, ...store.projectItems.map(projectAsItem)].map(it => ({
+  const rows = [...store.pricingMaster, ...store.projectItems.map(p => projectAsItem(p))].map(it => ({
     name: `${it.item_code}-${price_list.replace(/\s/g, '')}`,
     item_code: it.item_code,
     price_list,

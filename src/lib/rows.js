@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────
 import { toNum } from './num';
 import { MARKETS, UAE, DERIVED, PRICE_COLUMNS, REAL_COLUMNS, FLAG_COLUMNS, HISTORY_COLUMNS, BASE_COST_COLUMNS } from './markets';
-import { PROJECT_BRAND } from './pricing';
+import { PROJECT_BRAND, companyBaseCosts } from './pricing';
 import { isCostPriced, targetMargin } from './priceBases';
 
 const numbers = (item, columns) => Object.fromEntries(columns.map(c => [c, toNum(item[c])]));
@@ -56,17 +56,16 @@ export function projectItemRow(item) {
 }
 
 // A project item in the shape of a catalogue price row (brand, barcode,
-// msrp_<market>), so it can be matched against an ERP price list. Its UAE
-// price is the ex-VAT one, as msrp_aed is.
-export const projectAsItem = (p) => ({
+// msrp_<market>, base_cost_<market>), so it can be matched against an ERP
+// price list. Its UAE price is the ex-VAT one, as msrp_aed is. It has no
+// company base cost stored, so its are worked out from its cost at the rates.
+export const projectAsItem = (p, rates) => ({
   item_code:  p.item_code,
   item_name:  p.project_item_name,
   brand_code: PROJECT_BRAND,
   barcode:    null,
-  // Its cost, so its company base cost can be worked out: a project item has none stored.
-  exw_cost:      toNum(p.cost),
-  cost_currency: p.cost_currency ?? null,
   ...Object.fromEntries(MARKETS.map(m => [m.price, toNum(m === UAE ? p.msrp_aed_ex_vat : p[m.price])])),
+  ...companyBaseCosts({ exw_cost: p.cost, cost_currency: p.cost_currency }, rates),
 });
 
 // Column lists for queries.

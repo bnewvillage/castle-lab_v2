@@ -12,7 +12,7 @@ import { demoErpReport } from '../../../demo/demoErp';
 // One ERP price list per market. Until a market's report exists in the ERP it
 // is skipped with "not set up in the ERP yet" and the other lists carry on
 // (fetchReportsIndependently).
-export const PRICE_REPORTS = MARKETS.map(m => ({ key: m.key, name: m.report, dbField: m.price, currency: m.currency }));
+export const PRICE_REPORTS = MARKETS.map(m => ({ key: m.key, name: m.report, dbField: m.price, baseCost: m.baseCost, currency: m.currency }));
 
 export async function fetchReport(email, password, report_name) {
   if (DEMO) return demoErpReport(report_name);

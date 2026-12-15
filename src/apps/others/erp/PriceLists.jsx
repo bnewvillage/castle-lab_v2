@@ -4,7 +4,6 @@ import { fetchPriceRows, withProjectBrand, fillStockRows } from '../../../lib/er
 import { downloadXLSX } from '../../../lib/xlsxExport';
 import { fetchReportsIndependently } from '../../../lib/erpReports';
 import { MARKETS } from '../../../lib/markets';
-import { fetchRates } from '../../../lib/db';
 import ErpConnection from '../ErpConnection';
 import {
   PRICE_REPORTS, fetchReport, codeKey, today, useJob, useBrandList,
@@ -24,7 +23,8 @@ function detectItemKey(rows) {
 
 const dbLog = ({ rows, projects }) => `DB: ${rows.length.toLocaleString()} rows${projects ? `, ${projects.toLocaleString()} of them project items` : ''}.`;
 
-function mergeByCode(erpRows, dbByCode, dbByBarcode, dbField) {
+// Each ERP row with its new rate and company base cost, both in the list's currency.
+function mergeByCode(erpRows, dbByCode, dbByBarcode, { dbField, baseCost }) {
   return erpRows.map(row => {
     const key       = codeKey(row.item_code);
     const byCode    = dbByCode[key];
@@ -33,6 +33,7 @@ function mergeByCode(erpRows, dbByCode, dbByBarcode, dbField) {
     return {
       ...row,
       new_rate:   match?.[dbField] ?? null,
+      base_cost:  match?.[baseCost] ?? null,
       barcode:    match?.barcode    ?? '',
       match_type: byCode ? 'item_code' : byBarcode ? 'barcode' : '',
       _missing:   !match,
@@ -79,7 +80,7 @@ export default function PriceLists({ creds, setCreds }) {
       (rep, all, why) => {
         if (!all) { addLog(`${rep.currency}: skipped — ${why}. The other lists are unaffected.`); return; }
         const rows = all.filter(inScope);
-        merged[rep.key] = mergeByCode(rows, dbByCode, dbByBarcode, rep.dbField);
+        merged[rep.key] = mergeByCode(rows, dbByCode, dbByBarcode, rep);
         addLog(scoped
           ? `${rep.currency}: ${rows.length.toLocaleString()} of ${all.length.toLocaleString()} rows in scope, ${merged[rep.key].filter(r => !r._missing).length} matched.`
           : `${rep.currency}: ${rows.length.toLocaleString()} rows, ${merged[rep.key].filter(r => !r._missing).length} matched.`);
@@ -105,9 +106,9 @@ export default function PriceLists({ creds, setCreds }) {
     addLog(`Matching on "${itemKey}".`);
 
     addLog('Fetching DB prices...');
-    const [db, rates] = await Promise.all([fetchPriceRows(), fetchRates()]);
+    const db = await fetchPriceRows();
     addLog(dbLog(db));
-    const result = fillStockRows(rows, itemKey, db.rows, rates);
+    const result = fillStockRows(rows, itemKey, db.rows);
     addLog(`${result.matched.toLocaleString()} of ${result.rows.length.toLocaleString()} priced from the DB.`);
     return result;
   });
@@ -156,7 +157,7 @@ export default function PriceLists({ creds, setCreds }) {
                     </div>
                   </div>
                   <button
-                    onClick={() => downloadXLSX(rows, `${rep.name}_${today()}.xlsx`, { headers: ['name', 'item_code', 'price_list', 'currency', 'price_list_rate', 'new_rate', 'barcode', 'match_type'] })}
+                    onClick={() => downloadXLSX(rows, `${rep.name}_${today()}.xlsx`, { headers: ['name', 'item_code', 'price_list', 'currency', 'price_list_rate', 'new_rate', 'base_cost', 'barcode', 'match_type'] })}
                     style={{ ...btnG, display: 'flex', alignItems: 'center', gap: 6 }}
                   >↓ XLSX</button>
                 </div>
